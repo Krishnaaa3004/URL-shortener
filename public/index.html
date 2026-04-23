@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snip — URL Shortener</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            violet: {
+              400: '#a78bfa',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+            },
+            cyan: { 400: '#22d3ee', 500: '#06b6d4' }
+          },
+          animation: {
+            'fade-in': 'fadeIn 0.4s ease forwards',
+            'slide-up': 'slideUp 0.4s ease forwards',
+          },
+          keyframes: {
+            fadeIn: { from: { opacity: 0 }, to: { opacity: 1 } },
+            slideUp: { from: { opacity: 0, transform: 'translateY(16px)' }, to: { opacity: 1, transform: 'translateY(0)' } },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Mesh gradient background */
+    body {
+      background-color: #0a0a0f;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 20% -10%, rgba(124, 58, 237, 0.18) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 110%, rgba(6, 182, 212, 0.12) 0%, transparent 60%);
+      min-height: 100vh;
+    }
+    /* Subtle grid overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    /* Glassmorphism card */
+    .glass {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    /* Input focus glow */
+    .url-input:focus {
+      outline: none;
+      border-color: rgba(139, 92, 246, 0.6);
+      box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15), 0 0 20px rgba(139, 92, 246, 0.08);
+    }
+    /* Button gradient & glow */
+    .btn-primary {
+      background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 50%, #5b21b6 100%);
+      box-shadow: 0 4px 15px rgba(124, 58, 237, 0.3);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(124, 58, 237, 0.5);
+      filter: brightness(1.1);
+    }
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(0);
+    }
+    .btn-primary:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+    /* Copy button */
+    .btn-copy {
+      transition: background 0.2s, color 0.2s, transform 0.15s;
+    }
+    .btn-copy:hover { transform: scale(1.05); }
+    .btn-copy.copied {
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.3);
+    }
+    /* Spinner */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { animation: spin 0.7s linear infinite; }
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+  </style>
+</head>
+<body class="font-sans text-white relative z-10">
+
+  <div class="relative z-10 flex flex-col items-center justify-start min-h-screen px-4 py-16 sm:py-24">
+
+    <!-- Logo / Brand -->
+    <div class="flex items-center gap-2 mb-10 animate-fade-in">
+      <div class="w-8 h-8 rounded-lg bg-violet-600 flex items-center justify-center shadow-lg shadow-violet-600/40">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+        </svg>
+      </div>
+      <span class="text-lg font-bold tracking-tight text-white/90">snip</span>
+    </div>
+
+    <!-- Main Card -->
+    <div class="glass rounded-2xl p-8 w-full max-w-xl shadow-2xl animate-slide-up">
+
+      <!-- Heading -->
+      <div class="mb-7">
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+          Shorten any URL<br />
+          <span class="bg-gradient-to-r from-violet-400 to-cyan-400 bg-clip-text text-transparent">instantly.</span>
+        </h1>
+        <p class="mt-2 text-sm text-white/40">Paste a long link and get a clean, shareable short URL.</p>
+      </div>
+
+      <!-- Input + Button -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <!-- Link icon -->
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30 pointer-events-none">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+          </span>
+          <input
+            id="urlInput"
+            type="url"
+            placeholder="https://example.com/very/long/url"
+            class="url-input w-full bg-white/5 border border-white/10 text-white placeholder-white/25 rounded-xl pl-10 pr-4 py-3.5 text-sm transition-all duration-200"
+            aria-label="Long URL to shorten"
+            onkeydown="if(event.key==='Enter') shorten()"
+          />
+        </div>
+        <button
+          id="shortenBtn"
+          onclick="shorten()"
+          class="btn-primary rounded-xl px-6 py-3.5 text-sm font-semibold text-white whitespace-nowrap flex items-center justify-center gap-2 min-w-[130px]"
+          aria-label="Shorten URL"
+        >
+          <span id="btnText">Shorten URL</span>
+          <svg id="btnSpinner" class="spinner w-4 h-4 hidden" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Result -->
+      <div id="result" class="hidden mt-5 animate-slide-up"></div>
+    </div>
+
+    <!-- Recent Links -->
+    <div id="recentSection" class="hidden w-full max-w-xl mt-6 animate-slide-up">
+      <div class="glass rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-white/[0.06] flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-white/70 tracking-wide uppercase">Recent Links</h2>
+          <span class="text-xs text-white/30">Last 3</span>
+        </div>
+        <ul id="recentList" class="divide-y divide-white/[0.05]"></ul>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <p class="mt-10 text-xs text-white/20 animate-fade-in">Built with Express &amp; Tailwind CSS</p>
+  </div>
+
+  <script>
+    // ── State ──────────────────────────────────────────────────────────────────
+    let recentLinks = JSON.parse(localStorage.getItem('snip_recent') || '[]');
+
+    // ── Shorten ────────────────────────────────────────────────────────────────
+    async function shorten() {
+      const input = document.getElementById('urlInput');
+      const url = input.value.trim();
+      const resultDiv = document.getElementById('result');
+      const btn = document.getElementById('shortenBtn');
+      const btnText = document.getElementById('btnText');
+      const spinner = document.getElementById('btnSpinner');
+
+      if (!url) {
+        showResult('error', 'Please enter a URL to shorten.');
+        return;
+      }
+
+      // Loading state
+      btn.disabled = true;
+      btnText.textContent = 'Shortening…';
+      spinner.classList.remove('hidden');
+
+      try {
+        const res = await fetch('/shorten', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+
+        if (data.error) {
+          showResult('error', data.error);
+        } else {
+          showResult('success', data.shortUrl);
+          addRecent({ short: data.shortUrl, original: url, clicks: 0, code: data.code });
+          input.value = '';
+        }
+      } catch (e) {
+        showResult('error', 'Something went wrong. Please try again.');
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'Shorten URL';
+        spinner.classList.add('hidden');
+      }
+    }
+
+    // ── Show result ────────────────────────────────────────────────────────────
+    function showResult(type, value) {
+      const div = document.getElementById('result');
+      div.classList.remove('hidden');
+      if (type === 'error') {
+        div.innerHTML = `
+          <div class="flex items-center gap-2.5 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3 text-sm text-red-400">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            ${escHtml(value)}
+          </div>`;
+      } else {
+        div.innerHTML = `
+          <div class="flex items-center justify-between gap-3 bg-violet-500/10 border border-violet-500/20 rounded-xl px-4 py-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <svg class="w-4 h-4 text-violet-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+              </svg>
+              <a href="${escHtml(value)}" target="_blank" rel="noopener noreferrer"
+                 class="text-sm font-medium text-violet-300 hover:text-violet-200 truncate transition-colors">
+                ${escHtml(value)}
+              </a>
+            </div>
+            <button onclick="copyToClipboard('${escHtml(value)}', this)"
+              class="btn-copy shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white/60 hover:text-white hover:bg-white/10">
+              Copy
+            </button>
+          </div>`;
+      }
+    }
+
+    // ── Recent links ───────────────────────────────────────────────────────────
+    function addRecent(item) {
+      recentLinks = recentLinks.filter(r => r.short !== item.short);
+      recentLinks.unshift(item);
+      recentLinks = recentLinks.slice(0, 3);
+      localStorage.setItem('snip_recent', JSON.stringify(recentLinks));
+      renderRecent();
+    }
+
+    function renderRecent() {
+      const section = document.getElementById('recentSection');
+      const list = document.getElementById('recentList');
+      if (!recentLinks.length) { section.classList.add('hidden'); return; }
+      section.classList.remove('hidden');
+      list.innerHTML = recentLinks.map((item, i) => `
+        <li class="flex items-center gap-3 px-6 py-4 hover:bg-white/[0.02] transition-colors group">
+          <div class="flex-1 min-w-0">
+            <a href="${escHtml(item.short)}" target="_blank" rel="noopener noreferrer"
+               class="text-sm font-medium text-violet-300 hover:text-violet-200 transition-colors truncate block">
+              ${escHtml(item.short)}
+            </a>
+            <p class="text-xs text-white/30 truncate mt-0.5">${escHtml(item.original)}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="flex items-center gap-1 text-xs text-white/30 bg-white/5 rounded-full px-2.5 py-1">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+              </svg>
+              ${item.clicks}
+            </span>
+            <button onclick="copyToClipboard('${escHtml(item.short)}', this)"
+              class="btn-copy text-xs font-medium px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white/50 hover:text-white hover:bg-white/10 opacity-0 group-hover:opacity-100 transition-all">
+              Copy
+            </button>
+          </div>
+        </li>
+      `).join('');
+    }
+
+    // ── Clipboard ──────────────────────────────────────────────────────────────
+    async function copyToClipboard(text, btn) {
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 2000);
+      } catch {
+        btn.textContent = 'Failed';
+      }
+    }
+
+    // ── Helpers ────────────────────────────────────────────────────────────────
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // Init
+    renderRecent();
+  </script>
+</body>
+</html>
